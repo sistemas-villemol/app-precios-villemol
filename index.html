@@ -437,7 +437,45 @@
         await video.play().catch(() => {});
         track = stream.getVideoTracks()[0];
         await configurarControles();
-        listarCamarasTraseras();
+        await listarCamarasTraseras();
+        await preferirCamaraPrincipalAndroid(guardada);
+    }
+
+    // En Android, "cámara trasera" puede abrir el gran angular u otra lente sin flash.
+    // La primera vez se cambia a la cámara principal ("camera2 0, facing back"), que es la que tiene linterna.
+    async function preferirCamaraPrincipalAndroid(guardada) {
+        if (guardada || !/Android/i.test(navigator.userAgent) || !track) return;
+        const actual = track.getSettings ? track.getSettings().deviceId : '';
+        const principal = camaras.find(c => /camera2 0\b/i.test(c.label)) || camaras.find(c => /facing back/i.test(c.label));
+        if (!principal || principal.deviceId === actual) {
+            if (actual) localStorage.setItem(LS_CAMARA, actual);
+            return;
+        }
+        localStorage.setItem(LS_CAMARA, principal.deviceId);
+        stream.getTracks().forEach(t => t.stop());
+        stream = null; track = null;
+        await encenderCamara();
+    }
+
+    // Algunos Android informan la linterna recién cuando la cámara ya está entregando imagen: se revisa de nuevo
+    async function tieneLinterna() {
+        if (!track) return false;
+        const caps = track.getCapabilities ? track.getCapabilities() : {};
+        if (caps.torch) return true;
+        try {
+            if (window.ImageCapture) {
+                const foto = await new ImageCapture(track).getPhotoCapabilities();
+                if (foto.fillLightMode && foto.fillLightMode.some(m => m === 'flash' || m === 'torch')) return true;
+            }
+        } catch (e) {}
+        return false;
+    }
+    async function revisarLinterna() {
+        for (const espera of [0, 500, 1500]) {
+            if (espera) await new Promise(r => setTimeout(r, espera));
+            if (!track) return;
+            if (await tieneLinterna()) { $('btn-linterna').style.display = ''; return; }
+        }
     }
 
     async function configurarControles() {
@@ -446,8 +484,9 @@
             try { await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
         }
 
-        $('btn-linterna').style.display = caps.torch ? '' : 'none';
+        $('btn-linterna').style.display = 'none';
         $('btn-linterna').classList.remove('encendido');
+        revisarLinterna();
 
         const zoom = $('control-zoom');
         if (caps.zoom && caps.zoom.max > caps.zoom.min) {

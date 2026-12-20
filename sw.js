@@ -1,5 +1,5 @@
 // Service worker: la app abre sin internet y siempre recibe la última versión publicada.
-const CACHE = 'villemol-v4';
+const CACHE = 'villemol-v5';
 const ARCHIVOS = [
     './',
     './index.html',
