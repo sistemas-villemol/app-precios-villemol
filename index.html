@@ -147,11 +147,12 @@
 
     // ================= CONFIGURACIÓN =================
     const URL_SHEETS = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTYDpYRySOCRNc53NPfTmniUFf9EMfWHC3XQp1B0Y5Guuc7g2bzXlZe2l2x0qFA9S3Cixidw0eJPimM/pub?output=csv";
-    const HORAS_AUTO_SYNC = 4;             // al abrir, se actualiza sola si los datos tienen más de 4 horas
+    const MIN_AUTO_SYNC = 2;               // se actualiza sola cada vez que abres la app (o vuelves a ella después de 2 min)
     const SEG_APAGAR_CAMARA = 45;          // en la pantalla de resultado la cámara queda lista 45 s para escanear otro al instante
     const LS_DATOS = 'villemol_bd_v2';
     const LS_FECHA = 'villemol_bd_fecha';
     const LS_CAMARA = 'villemol_camara';
+    const LS_OMITIDAS = 'villemol_bd_omitidas';
 
     // Formatos que usa un supermercado. Limitar formatos hace la lectura mucho más rápida.
     const FORMATOS = ['EAN13', 'EAN8', 'UPCA', 'UPCE', 'Code128', 'ITF', 'Code39'];
@@ -234,16 +235,20 @@
     function mostrarEstadoListo(prefijo) {
         const fecha = Number(localStorage.getItem(LS_FECHA)) || 0;
         const cuando = fecha ? 'actualizado ' + hace(fecha) : 'guardado en el teléfono';
-        estado((prefijo ? prefijo + ' ' : '') + productos.length.toLocaleString('es-CL') + ' productos · ' + cuando, 'ok');
+        const omitidas = Number(localStorage.getItem(LS_OMITIDAS)) || 0;
+        const nota = omitidas ? ' · ' + omitidas.toLocaleString('es-CL') + ' filas sin CODBARR no se cargaron' : '';
+        estado((prefijo ? prefijo + ' ' : '') + productos.length.toLocaleString('es-CL') + ' productos · ' + cuando + nota, 'ok');
         $('btn-escanear').disabled = false;
     }
 
-    let sincronizando = false;
+    let sincronizando = false, ultimoIntento = 0;
     async function sincronizar(silencioso) {
         if (sincronizando) return;
         sincronizando = true;
+        ultimoIntento = Date.now();
         $('btn-sincronizar').disabled = true;
-        if (!silencioso) { $('indicador-carga').style.display = 'block'; estado('Descargando inventario de Google Sheets…'); }
+        $('indicador-carga').style.display = 'block';
+        estado(silencioso && productos.length ? 'Buscando cambios en Google Sheets…' : 'Descargando inventario de Google Sheets…');
         try {
             const resp = await fetch(URL_SHEETS + '&t=' + Date.now(), { cache: 'no-store' });
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -253,15 +258,19 @@
                 transformHeader: h => h.trim().replace(/^[\u200B\u200E\u200F\uFEFF]/, '').toUpperCase()
             });
             const lista = [];
+            let omitidas = 0;
             for (const f of res.data) {
                 const c = String(f.CODBARR || '').trim();
-                if (!c) continue;
+                if (!c) { if (Object.values(f).some(v => String(v || '').trim())) omitidas++; continue; }
                 lista.push({ c, n: String(f.PRODUCTO || '').trim(), p: String(f.PRECIO || '').trim(), s: String(f.STOCK || '').trim(), k: String(f.SKU || '').trim() });
             }
             if (!lista.length) throw new Error('la hoja está vacía o cambió el nombre de las columnas (CODBARR, PRODUCTO, PRECIO, STOCK, SKU)');
+            const antes = productos.length;
             construirIndice(lista);
             guardarEnMemoria();
-            mostrarEstadoListo('✅');
+            try { localStorage.setItem(LS_OMITIDAS, String(omitidas)); } catch (e) {}
+            const dif = lista.length - antes;
+            mostrarEstadoListo(antes && dif ? '✅ ' + (dif > 0 ? '+' : '') + dif.toLocaleString('es-CL') + ' ·' : '✅');
         } catch (e) {
             console.error(e);
             if (productos.length) {
@@ -563,13 +572,18 @@
     });
 
     // ================= ARRANQUE =================
+    // Muestra al instante lo guardado en el teléfono y, en paralelo, descarga la versión más reciente de la hoja
     if (cargarDeMemoria()) {
         mostrarEstadoListo('⚡');
-        const fecha = Number(localStorage.getItem(LS_FECHA)) || 0;
-        if (Date.now() - fecha > HORAS_AUTO_SYNC * 3600 * 1000) sincronizar(true);
+        sincronizar(true);
     } else {
         sincronizar(false);
     }
+
+    // Al volver a la app (estaba en segundo plano), buscar cambios si pasaron más de 2 minutos
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && productos.length && Date.now() - ultimoIntento > MIN_AUTO_SYNC * 60000) sincronizar(true);
+    });
 
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW', err)));
