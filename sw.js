@@ -1,5 +1,5 @@
 // Service worker: la app abre sin internet y siempre recibe la última versión publicada.
-const CACHE = 'villemol-v5';
+const CACHE = 'villemol-v6';
 const ARCHIVOS = [
     './',
     './index.html',
@@ -30,6 +30,12 @@ self.addEventListener('fetch', e => {
     const url = new URL(req.url);
     // Google Sheets y cualquier otro sitio externo van directo a internet (sin caché)
     if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+
+    // La lista de precios nunca se guarda en caché: siempre va a internet
+    if (url.pathname.endsWith('/precios.csv')) {
+        e.respondWith(fetch(req, { cache: 'no-store' }));
+        return;
+    }
 
     // La página: primero internet (para recibir mejoras), si no hay conexión usa la copia guardada
     if (req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html')) {

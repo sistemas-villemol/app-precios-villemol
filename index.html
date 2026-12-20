@@ -146,6 +146,7 @@
     'use strict';
 
     // ================= CONFIGURACIÓN =================
+    const URL_PRECIOS = "./precios.csv";   // lo publica cada 5 min el PC de la oficina (publicar-precios.ps1)
     const URL_SHEETS = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQUhaqsjhPRD-dVIUE4MqN8ftbQ1m8IjVzHCz6opmXrNdRBgJwVkb5ColRaxe5qSg/pub?gid=11092985&single=true&output=csv";
     const MIN_AUTO_SYNC = 2;               // se actualiza sola cada vez que abres la app (o vuelves a ella después de 2 min)
     const SEG_APAGAR_CAMARA = 45;          // en la pantalla de resultado la cámara queda lista 45 s para escanear otro al instante
@@ -241,17 +242,20 @@
         $('btn-escanear').disabled = false;
     }
 
-    // Descarga la hoja con límite de tiempo; si Google falla, reintenta una vez (la segunda sin el parámetro anticaché)
+    // Descarga la lista con límite de tiempo: primero ./precios.csv del propio sitio;
+    // si falla, la hoja de Google (con y sin el parámetro anticaché)
     async function descargarCSV() {
         let ultimoError;
-        for (const url of [URL_SHEETS + '&t=' + Date.now(), URL_SHEETS]) {
+        const intentos = [URL_PRECIOS + '?t=' + Date.now(), URL_SHEETS + '&t=' + Date.now(), URL_SHEETS];
+        for (const url of intentos) {
             const control = new AbortController();
             const limite = setTimeout(() => control.abort(), 20000);
+            const origen = url.startsWith(URL_PRECIOS) ? 'precios.csv' : 'Google';
             try {
                 const resp = await fetch(url, { cache: 'no-store', signal: control.signal });
-                if (!resp.ok) throw new Error('Google respondió ' + resp.status);
+                if (!resp.ok) throw new Error(origen + ' respondió ' + resp.status);
                 const texto = await resp.text();
-                if (/^\s*</.test(texto)) throw new Error('Google devolvió una página en vez de la hoja');
+                if (/^\s*</.test(texto)) throw new Error(origen + ' devolvió una página en vez de la lista');
                 return texto;
             } catch (e) {
                 ultimoError = e.name === 'AbortError' ? new Error('sin respuesta en 20 s') : e;
@@ -267,7 +271,7 @@
         ultimoIntento = Date.now();
         $('btn-sincronizar').disabled = true;
         $('indicador-carga').style.display = 'block';
-        estado(silencioso && productos.length ? 'Buscando cambios en Google Sheets…' : 'Descargando inventario de Google Sheets…');
+        estado(silencioso && productos.length ? 'Buscando cambios de precios…' : 'Descargando inventario…');
         try {
             const texto = await descargarCSV();
             const res = Papa.parse(texto, {
