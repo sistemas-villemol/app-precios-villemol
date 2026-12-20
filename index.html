@@ -2,304 +2,578 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>VILLEMOL Precios</title>
-    
+
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0078d4">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="VILLEMOL">
-    <link rel="apple-touch-icon" href="logo.png">
+    <link rel="icon" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="preload" href="vendor/zxing_reader.wasm" as="fetch" type="application/wasm" crossorigin>
 
     <style>
-        body { margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; height: 100vh; display: flex; flex-direction: column; justify-content: space-between; text-align: center; overflow: hidden; overscroll-behavior-y: contain; }
-        #pantalla-inicio { flex-grow: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; }
-        .logo-app { max-width: 150px; margin-bottom: 10px; border-radius: 10px; }
-        
-        .boton-principal { background-color: #0078d4; color: white; border: none; padding: 18px 30px; font-size: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 100%; max-width: 320px; cursor: pointer; margin-top: 15px;}
-        .boton-secundario { background-color: #fff; color: #0078d4; border: 2px solid #0078d4; padding: 12px 20px; font-size: 16px; border-radius: 10px; width: 100%; max-width: 320px; cursor: pointer; margin-top: 15px;}
-        
-        .caja-buscador { margin-top: 25px; padding: 15px; background: #fff; border-radius: 10px; width: 100%; max-width: 320px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
-        .input-manual { width: 100%; padding: 12px; font-size: 18px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; text-align: center; }
-        .btn-buscar-manual { background-color: #2e7d32; color: white; border: none; padding: 12px; width: 100%; font-size: 18px; border-radius: 5px; margin-top: 10px; cursor: pointer; }
+        :root { --azul: #0078d4; --verde: #2e7d32; --rojo: #d32f2f; --gris: #555; --fondo: #f4f7f6; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { margin: 0; height: 100%; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--fondo); color: #333; text-align: center;
+            overflow: hidden; overscroll-behavior: none;
+        }
+        button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
+        .pantalla { position: fixed; inset: 0; display: none; flex-direction: column; }
+        .pantalla.activa { display: flex; }
 
-        #pantalla-camara { display: none; flex-direction: column; justify-content: center; align-items: center; height: 100%; background: #000; color: white; position: relative;}
-        #reader { width: 100%; max-width: 500px; }
-        
-        .boton-cancelar { background-color: #555; margin-top: 20px; padding: 15px 30px; border: none; color: white; border-radius: 5px; font-size: 18px; cursor: pointer; z-index: 10;}
-        
-        #pantalla-resultado { display: none; height: 100%; flex-direction: column; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box; background-color: white; }
-        .stock { font-size: 22px; color: #555; font-weight: bold; margin-bottom: 10px; }
-        .producto { font-size: 32px; color: #333; margin-top: 10px; line-height: 1.2; }
-        .precio { font-size: 80px; color: #2e7d32; font-weight: 900; margin: 30px 0; }
-        .sku { font-size: 20px; color: #888; margin-bottom: 40px;}
-        
-        .contenedor-botones { display: flex; flex-direction: column; gap: 15px; width: 100%; max-width: 350px; align-items: center; }
-        .boton-nuevo { background-color: #0078d4; color: white; border: none; padding: 20px; font-size: 22px; border-radius: 10px; cursor: pointer; width: 100%; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        .boton-volver { background-color: #fff; color: #555; border: 2px solid #ccc; padding: 15px; font-size: 18px; border-radius: 10px; cursor: pointer; width: 100%; }
-        
-        .loader { border: 5px solid #f3f3f3; border-top: 5px solid #0078d4; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 10px; display: none; margin-left: auto; margin-right: auto;}
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        /* ---------- INICIO ---------- */
+        #pantalla-inicio { padding: calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 16px); align-items: center; overflow-y: auto; }
+        .logo-app { width: 120px; height: auto; margin: 8px 0 4px; border-radius: 10px; }
+        h1 { font-size: 22px; margin: 0 0 4px; }
+        #mensaje-estado { font-size: 13px; color: #666; margin: 0 0 14px; min-height: 18px; }
+        #mensaje-estado.ok { color: var(--verde); }
+        #mensaje-estado.error { color: var(--rojo); }
+        .contenedor { width: 100%; max-width: 380px; }
+        .boton-principal { background: var(--azul); color: #fff; border: none; padding: 20px; font-size: 21px; font-weight: 600; border-radius: 14px; width: 100%; box-shadow: 0 4px 10px rgba(0,120,212,.25); }
+        .boton-principal:active { transform: scale(.98); }
+        .boton-principal:disabled { opacity: .5; }
+        .boton-secundario { background: #fff; color: var(--azul); border: 2px solid var(--azul); padding: 12px; font-size: 16px; border-radius: 12px; width: 100%; margin-top: 14px; }
+        .boton-secundario:disabled { opacity: .5; }
+        .caja-buscador { margin-top: 18px; padding: 14px; background: #fff; border-radius: 14px; box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+        .caja-buscador label { display: block; font-size: 14px; color: var(--gris); margin-bottom: 8px; }
+        .input-busqueda { width: 100%; padding: 13px; font-size: 18px; border: 1px solid #ccc; border-radius: 10px; text-align: center; -webkit-appearance: none; }
+        .input-busqueda:focus { outline: 2px solid var(--azul); border-color: transparent; }
+        #lista-resultados { list-style: none; margin: 10px 0 0; padding: 0; text-align: left; max-height: 45vh; overflow-y: auto; }
+        #lista-resultados li { display: flex; justify-content: space-between; gap: 10px; padding: 12px 6px; border-bottom: 1px solid #eee; font-size: 15px; }
+        #lista-resultados li:active { background: #eef5fc; }
+        #lista-resultados .lr-precio { font-weight: 700; color: var(--verde); white-space: nowrap; }
+        #lista-resultados .vacio { color: #888; justify-content: center; }
+
+        /* ---------- CÁMARA ---------- */
+        #pantalla-camara { background: #000; color: #fff; }
+        #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .mascara { position: absolute; inset: 0; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+        .visor { width: 85%; max-width: 480px; height: 30%; max-height: 260px; border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0,0,0,.45); position: relative; border: 3px solid rgba(255,255,255,.9); }
+        .visor::after { content: ""; position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: #ff3b30; box-shadow: 0 0 8px #ff3b30; animation: laser 1.6s ease-in-out infinite; }
+        .visor.exito { border-color: #34c759; }
+        @keyframes laser { 0%,100% { transform: translateY(-40px); } 50% { transform: translateY(40px); } }
+        .barra-superior { position: absolute; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top) + 14px) 16px 14px; background: linear-gradient(rgba(0,0,0,.6), transparent); }
+        .barra-superior h3 { margin: 0 0 4px; font-size: 19px; }
+        #texto-camara { margin: 0; font-size: 14px; color: #ddd; }
+        .barra-inferior { position: absolute; bottom: 0; left: 0; right: 0; padding: 14px 16px calc(env(safe-area-inset-bottom) + 18px); display: flex; flex-direction: column; align-items: center; gap: 12px; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
+        .fila-controles { display: flex; gap: 12px; justify-content: center; }
+        .boton-redondo { background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.35); padding: 11px 16px; border-radius: 30px; font-size: 15px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+        .boton-redondo.encendido { background: #ffcc00; color: #000; }
+        #control-zoom { width: 70%; max-width: 300px; display: none; }
+        .boton-cancelar { background: #fff; color: #000; border: none; padding: 14px 40px; border-radius: 30px; font-size: 17px; font-weight: 600; }
+
+        /* ---------- RESULTADO ---------- */
+        #pantalla-resultado { background: #fff; justify-content: center; align-items: center; padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px); }
+        .stock { font-size: 20px; color: var(--gris); font-weight: 700; margin-bottom: 8px; }
+        .stock.sin-stock { color: var(--rojo); }
+        .producto { font-size: 28px; color: #222; line-height: 1.2; max-width: 520px; }
+        .precio { font-size: clamp(56px, 20vw, 88px); color: var(--verde); font-weight: 900; margin: 22px 0; letter-spacing: -1px; }
+        .precio.no-encontrado { color: #999; font-size: 48px; }
+        .sku { font-size: 16px; color: #888; margin-bottom: 30px; line-height: 1.5; }
+        .contenedor-botones { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 360px; }
+        .boton-volver { background: #fff; color: var(--gris); border: 2px solid #ccc; padding: 14px; font-size: 17px; border-radius: 12px; }
+
+        .loader { border: 4px solid #e8e8e8; border-top-color: var(--azul); border-radius: 50%; width: 34px; height: 34px; animation: spin 1s linear infinite; margin: 0 auto 10px; display: none; }
+        @keyframes spin { to { transform: rotate(360deg); } }
     </style>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
-    <script src="https://unpkg.com/html5-qrcode"></script>
 </head>
 <body>
 
-    <div id="pantalla-inicio">
-        <img src="logo.png" alt="Logo" class="logo-app" onerror="this.style.display='none'">
-        <h2 style="color: #333; margin-top: 0; margin-bottom: 5px;">VILLEMOL Precios</h2>
-        
-        <p id="mensaje-estado" style="color:#666; font-size: 14px; margin-top:5px;">Verificando base de datos...</p>
+    <!-- ================= INICIO ================= -->
+    <div id="pantalla-inicio" class="pantalla activa">
+        <img src="icons/logo-320.png" alt="" class="logo-app" onerror="this.style.display='none'">
+        <h1>VILLEMOL Precios</h1>
+        <p id="mensaje-estado">Cargando base de datos…</p>
         <div class="loader" id="indicador-carga"></div>
 
-        <button id="btn-escanear" class="boton-principal" style="display:none;">📷 Usar Cámara</button>
-        
-        <div class="caja-buscador" id="caja-buscador" style="display:none;">
-            <p style="margin: 0 0 10px 0; font-size: 14px; color: #555;">¿No lee el código?</p>
-            <input type="number" id="input-codigo" class="input-manual" placeholder="Ingresa el código aquí">
-            <button id="btn-buscar-manual" class="btn-buscar-manual">🔍 Buscar Manualmente</button>
+        <div class="contenedor">
+            <button id="btn-escanear" class="boton-principal" disabled>📷 Escanear código</button>
+
+            <div class="caja-buscador">
+                <label for="input-busqueda">¿No lee el código? Escribe el código o el nombre</label>
+                <input type="search" id="input-busqueda" class="input-busqueda" placeholder="Ej: 7801234567890 o arroz"
+                       autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+                <ul id="lista-resultados"></ul>
+            </div>
+
+            <button id="btn-sincronizar" class="boton-secundario">🔄 Actualizar desde la nube</button>
+        </div>
+    </div>
+
+    <!-- ================= CÁMARA ================= -->
+    <div id="pantalla-camara" class="pantalla">
+        <video id="video" playsinline muted autoplay></video>
+        <div class="mascara"><div class="visor" id="visor"></div></div>
+
+        <div class="barra-superior">
+            <h3>Apunta al código de barras</h3>
+            <p id="texto-camara">Iniciando cámara…</p>
         </div>
 
-        <button id="btn-sincronizar" class="boton-secundario" style="display:none;">🔄 Actualizar desde la Nube</button>
+        <div class="barra-inferior">
+            <input type="range" id="control-zoom" min="1" max="1" step="0.1" value="1" aria-label="Zoom">
+            <div class="fila-controles">
+                <button id="btn-linterna" class="boton-redondo" style="display:none;">🔦 Linterna</button>
+                <button id="btn-cambiar-camara" class="boton-redondo" style="display:none;">🔁 Cambiar cámara</button>
+            </div>
+            <button id="btn-cancelar" class="boton-cancelar">Cancelar</button>
+        </div>
     </div>
 
-    <div id="pantalla-camara">
-        <h3 style="margin-bottom: 5px;">Apunta al código</h3>
-        <p id="texto-camara" style="font-size: 14px; color: #ccc; margin-top: 0; padding: 0 20px;">Iniciando cámara...</p>
-        <div id="reader"></div>
-        <button id="btn-cancelar" class="boton-cancelar">Cancelar</button>
-    </div>
+    <!-- ================= RESULTADO ================= -->
+    <div id="pantalla-resultado" class="pantalla">
+        <div class="stock" id="res-stock"></div>
+        <div class="producto" id="res-producto"></div>
+        <div class="precio" id="res-precio"></div>
+        <div class="sku" id="res-sku"></div>
 
-    <div id="pantalla-resultado">
-        <div class="stock" id="res-stock">Stock: -</div>
-        <div class="producto" id="res-producto">Nombre</div>
-        <div class="precio" id="res-precio">$-</div>
-        <div class="sku" id="res-sku">SKU: -</div>
-        
         <div class="contenedor-botones">
-            <button id="btn-nuevo" class="boton-nuevo">📷 Escanear Otro</button>
-            <button id="btn-volver" class="boton-volver">🏠 Volver al Inicio</button>
+            <button id="btn-nuevo" class="boton-principal">📷 Escanear otro</button>
+            <button id="btn-volver" class="boton-volver">🏠 Volver al inicio</button>
         </div>
     </div>
 
+    <script src="vendor/papaparse.min.js"></script>
+    <script src="vendor/zxing-reader.js"></script>
     <script>
-        let baseDatos = {};
-        let html5QrcodeScanner = null;
-        let escaneando = true;
+    'use strict';
 
-        const urlGoogleSheets = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTYDpYRySOCRNc53NPfTmniUFf9EMfWHC3XQp1B0Y5Guuc7g2bzXlZe2l2x0qFA9S3Cixidw0eJPimM/pub?output=csv";
+    // ================= CONFIGURACIÓN =================
+    const URL_SHEETS = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTYDpYRySOCRNc53NPfTmniUFf9EMfWHC3XQp1B0Y5Guuc7g2bzXlZe2l2x0qFA9S3Cixidw0eJPimM/pub?output=csv";
+    const HORAS_AUTO_SYNC = 4;             // al abrir, se actualiza sola si los datos tienen más de 4 horas
+    const SEG_APAGAR_CAMARA = 45;          // en la pantalla de resultado la cámara queda lista 45 s para escanear otro al instante
+    const LS_DATOS = 'villemol_bd_v2';
+    const LS_FECHA = 'villemol_bd_fecha';
+    const LS_CAMARA = 'villemol_camara';
 
-        function esDispositivoIOS() {
-            return [
-              'iPad Simulator', 'iPhone Simulator', 'iPod Simulator',
-              'iPad', 'iPhone', 'iPod'
-            ].includes(navigator.platform)
-            || (navigator.userAgent.includes("Mac") && "ontouchend" in document) 
-            || /iPad|iPhone|iPod/.test(navigator.userAgent);
+    // Formatos que usa un supermercado. Limitar formatos hace la lectura mucho más rápida.
+    const FORMATOS = ['EAN13', 'EAN8', 'UPCA', 'UPCE', 'Code128', 'ITF', 'Code39'];
+    const FORMATOS_CON_DIGITO_VERIFICADOR = new Set(['EAN13', 'EAN8', 'UPCA', 'UPCE', 'Code128']);
+    const OPCIONES_LECTOR = { formats: FORMATOS, tryHarder: true, tryRotate: true, tryInvert: false, maxNumberOfSymbols: 1 };
+
+    const $ = id => document.getElementById(id);
+
+    // ================= BASE DE DATOS =================
+    // Cada producto: { c: código, n: nombre, p: precio, s: stock, k: sku, b: texto para búsqueda }
+    let productos = [];
+    let indice = new Map();
+
+    // Quita ceros a la izquierda: así un UPC-A de 12 dígitos coincide con su EAN-13 "0..." y viceversa
+    const normalizarCodigo = c => String(c || '').trim().replace(/\s+/g, '').replace(/^0+/, '');
+    const quitarTildes = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+    function construirIndice(lista) {
+        productos = lista;
+        indice = new Map();
+        for (const p of lista) {
+            p.b = quitarTildes(p.n + ' ' + p.k);
+            const cod = normalizarCodigo(p.c);
+            if (cod) indice.set(cod, p);
+            const sku = normalizarCodigo(p.k);
+            if (sku && !indice.has('sku:' + sku)) indice.set('sku:' + sku, p);
         }
+    }
 
-        function sonarBeep() {
-            try {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (!AudioContext) return;
-                const audioCtx = new AudioContext();
-                const osc = audioCtx.createOscillator();
-                const gainNode = audioCtx.createGain();
-                osc.connect(gainNode);
-                gainNode.connect(audioCtx.destination);
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(1200, audioCtx.currentTime); 
-                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime); 
-                osc.start();
-                osc.stop(audioCtx.currentTime + 0.1); 
-            } catch(e) {}
-        }
+    function buscarPorCodigo(codigo) {
+        const n = normalizarCodigo(codigo);
+        if (!n) return null;
+        return indice.get(n) || indice.get('sku:' + n) || null;
+    }
 
-        window.onload = function() {
-            const datosGuardados = localStorage.getItem('villemol_bd');
-            if (datosGuardados) {
-                baseDatos = JSON.parse(datosGuardados);
-                let cantidad = Object.keys(baseDatos).length;
-                mostrarInterfazLista(cantidad, "Cargado desde la memoria al instante ⚡");
+    function cargarDeMemoria() {
+        try {
+            const crudo = localStorage.getItem(LS_DATOS);
+            if (crudo) {
+                const filas = JSON.parse(crudo);
+                construirIndice(filas.map(f => ({ c: f[0], n: f[1], p: f[2], s: f[3], k: f[4] })));
+                return true;
+            }
+            // Migración desde la versión anterior de la app
+            const viejo = localStorage.getItem('villemol_bd');
+            if (viejo) {
+                const obj = JSON.parse(viejo);
+                construirIndice(Object.keys(obj).map(c => ({ c, n: String(obj[c].PRODUCTO || ''), p: String(obj[c].PRECIO || ''), s: String(obj[c].STOCK || ''), k: String(obj[c].SKU || '') })));
+                guardarEnMemoria(0);
+                localStorage.removeItem('villemol_bd');
+                return true;
+            }
+        } catch (e) { console.warn('No se pudo leer la memoria', e); }
+        return false;
+    }
+
+    function guardarEnMemoria(fecha) {
+        try {
+            localStorage.setItem(LS_DATOS, JSON.stringify(productos.map(p => [p.c, p.n, p.p, p.s, p.k])));
+            localStorage.setItem(LS_FECHA, String(fecha === undefined ? Date.now() : fecha));
+        } catch (e) { console.warn('No se pudo guardar en memoria', e); }
+    }
+
+    function hace(ms) {
+        const min = Math.round((Date.now() - ms) / 60000);
+        if (min < 1) return 'recién';
+        if (min < 60) return 'hace ' + min + ' min';
+        const h = Math.round(min / 60);
+        if (h < 24) return 'hace ' + h + ' h';
+        const d = Math.round(h / 24);
+        return 'hace ' + d + (d === 1 ? ' día' : ' días');
+    }
+
+    function estado(texto, tipo) {
+        const el = $('mensaje-estado');
+        el.textContent = texto;
+        el.className = tipo || '';
+    }
+
+    function mostrarEstadoListo(prefijo) {
+        const fecha = Number(localStorage.getItem(LS_FECHA)) || 0;
+        const cuando = fecha ? 'actualizado ' + hace(fecha) : 'guardado en el teléfono';
+        estado((prefijo ? prefijo + ' ' : '') + productos.length.toLocaleString('es-CL') + ' productos · ' + cuando, 'ok');
+        $('btn-escanear').disabled = false;
+    }
+
+    let sincronizando = false;
+    async function sincronizar(silencioso) {
+        if (sincronizando) return;
+        sincronizando = true;
+        $('btn-sincronizar').disabled = true;
+        if (!silencioso) { $('indicador-carga').style.display = 'block'; estado('Descargando inventario de Google Sheets…'); }
+        try {
+            const resp = await fetch(URL_SHEETS + '&t=' + Date.now(), { cache: 'no-store' });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const texto = await resp.text();
+            const res = Papa.parse(texto, {
+                header: true, skipEmptyLines: true,
+                transformHeader: h => h.trim().replace(/^[\u200B\u200E\u200F\uFEFF]/, '').toUpperCase()
+            });
+            const lista = [];
+            for (const f of res.data) {
+                const c = String(f.CODBARR || '').trim();
+                if (!c) continue;
+                lista.push({ c, n: String(f.PRODUCTO || '').trim(), p: String(f.PRECIO || '').trim(), s: String(f.STOCK || '').trim(), k: String(f.SKU || '').trim() });
+            }
+            if (!lista.length) throw new Error('la hoja está vacía o cambió el nombre de las columnas (CODBARR, PRODUCTO, PRECIO, STOCK, SKU)');
+            construirIndice(lista);
+            guardarEnMemoria();
+            mostrarEstadoListo('✅');
+        } catch (e) {
+            console.error(e);
+            if (productos.length) {
+                mostrarEstadoListo('⚠ No se pudo actualizar, usando datos guardados:');
             } else {
-                descargarDeLaNube();
+                estado('No se pudo descargar la base de datos. Revisa tu conexión e intenta de nuevo (' + e.message + ').', 'error');
             }
-        };
+        } finally {
+            sincronizando = false;
+            $('btn-sincronizar').disabled = false;
+            $('indicador-carga').style.display = 'none';
+        }
+    }
 
-        function descargarDeLaNube() {
-            document.getElementById('indicador-carga').style.display = "block";
-            document.getElementById('mensaje-estado').innerText = "Descargando inventario de Google Sheets...";
-            ocultarBotones();
+    // ================= FORMATO =================
+    function parsearNumero(valor) {
+        let t = String(valor || '').replace(/[$\s]/g, '');
+        if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');   // 1.990 o 1.990,5
+        else if (/^-?\d+,\d+$/.test(t)) t = t.replace(',', '.');
+        else t = t.replace(/,/g, '');
+        const n = Number(t);
+        return t === '' || isNaN(n) ? null : n;
+    }
+    function formatoPrecio(valor) {
+        const n = parsearNumero(valor);
+        return n === null ? (valor || '---') : '$' + n.toLocaleString('es-CL', { maximumFractionDigits: 0 });
+    }
 
-            // TRUCO ANTICACHÉ: Se le suma el milisegundo exacto actual al enlace para forzar la descarga nueva
-            const urlFresca = urlGoogleSheets + "&t=" + new Date().getTime();
+    // ================= NAVEGACIÓN =================
+    function mostrarPantalla(id) {
+        document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === id));
+    }
 
-            Papa.parse(urlFresca, {
-                download: true,
-                header: true,
-                skipEmptyLines: true,
-                transformHeader: function(h) { return h.trim().replace(/^[\u200B\u200E\u200F\uFEFF]/, ""); },
-                complete: function(resultados) {
-                    baseDatos = {};
-                    let contador = 0;
-                    resultados.data.forEach(fila => {
-                        if(fila.CODBARR) {
-                            baseDatos[fila.CODBARR.trim()] = fila;
-                            contador++;
-                        }
-                    });
-                    
-                    if (contador > 0) {
-                        localStorage.setItem('villemol_bd', JSON.stringify(baseDatos));
-                        document.getElementById('indicador-carga').style.display = "none";
-                        mostrarInterfazLista(contador, "✅ Base de datos actualizada con éxito.");
-                    } else {
-                        mostrarError("La hoja de cálculo está vacía o hay un error en las columnas.");
-                    }
-                },
-                error: function() {
-                    mostrarError("Fallo la conexión. Revisa el enlace de Google Sheets.");
-                }
-            });
+    function mostrarProducto(producto, codigo) {
+        const elStock = $('res-stock'), elPrecio = $('res-precio'), elSku = $('res-sku');
+        if (producto) {
+            const stockNum = parsearNumero(producto.s);
+            elStock.textContent = producto.s !== '' ? 'Stock: ' + producto.s + ' unidades' : '';
+            elStock.className = 'stock' + (stockNum !== null && stockNum <= 0 ? ' sin-stock' : '');
+            $('res-producto').textContent = producto.n || '(sin nombre)';
+            elPrecio.textContent = formatoPrecio(producto.p);
+            elPrecio.className = 'precio';
+            elSku.replaceChildren('SKU: ' + (producto.k || '-'), document.createElement('br'), 'Código: ' + producto.c);
+        } else {
+            elStock.textContent = '';
+            elStock.className = 'stock';
+            $('res-producto').textContent = 'Producto no encontrado';
+            elPrecio.textContent = '---';
+            elPrecio.className = 'precio no-encontrado';
+            elSku.textContent = 'Código leído: ' + codigo;
+        }
+        mostrarPantalla('pantalla-resultado');
+        programarApagadoCamara();
+    }
+
+    // ================= BÚSQUEDA MANUAL =================
+    function renderLista(items, mensajeVacio) {
+        const ul = $('lista-resultados');
+        ul.replaceChildren();
+        if (!items.length) {
+            if (mensajeVacio) { const li = document.createElement('li'); li.className = 'vacio'; li.textContent = mensajeVacio; ul.append(li); }
+            return;
+        }
+        const frag = document.createDocumentFragment();
+        for (const p of items) {
+            const li = document.createElement('li');
+            const nombre = document.createElement('span'); nombre.textContent = p.n;
+            const precio = document.createElement('span'); precio.className = 'lr-precio'; precio.textContent = formatoPrecio(p.p);
+            li.append(nombre, precio);
+            li.addEventListener('click', () => { $('input-busqueda').blur(); mostrarProducto(p, p.c); });
+            frag.append(li);
+        }
+        ul.append(frag);
+    }
+
+    let temporizadorBusqueda = null;
+    function buscarTexto(consulta, alPresionarEnter) {
+        const q = consulta.trim();
+        if (!q) { renderLista([]); return; }
+        if (/^\d+$/.test(q)) {
+            const p = buscarPorCodigo(q);
+            if (alPresionarEnter) { $('input-busqueda').blur(); mostrarProducto(p, q); return; }
+            if (p) { renderLista([p]); return; }
+            if (q.length < 4) { renderLista([]); return; }
+            const nq = normalizarCodigo(q);
+            renderLista(productos.filter(x => normalizarCodigo(x.c).includes(nq) || x.k.includes(q)).slice(0, 30), 'Sin coincidencias');
+            return;
+        }
+        if (q.length < 2) { renderLista([]); return; }
+        const palabras = quitarTildes(q).split(/\s+/).filter(Boolean);
+        const res = [];
+        for (const p of productos) {
+            if (palabras.every(w => p.b.includes(w))) { res.push(p); if (res.length >= 50) break; }
+        }
+        renderLista(res, 'Sin coincidencias');
+    }
+
+    $('input-busqueda').addEventListener('input', e => {
+        clearTimeout(temporizadorBusqueda);
+        temporizadorBusqueda = setTimeout(() => buscarTexto(e.target.value, false), 120);
+    });
+    $('input-busqueda').addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); clearTimeout(temporizadorBusqueda); buscarTexto(e.target.value, true); }
+    });
+
+    // ================= SONIDO =================
+    let audioCtx = null;
+    function prepararAudio() {   // iOS solo permite audio si se activa dentro de un toque del usuario
+        try {
+            if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        } catch (e) {}
+    }
+    function sonarBeep() {
+        try {
+            if (navigator.vibrate) navigator.vibrate(60);
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'sine'; osc.frequency.value = 1500;
+            gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.09);
+        } catch (e) {}
+    }
+
+    // ================= LECTOR (ZXing-C++ compilado a WebAssembly) =================
+    // Se carga apenas abre la app (desde archivos propios, funciona sin internet), así el primer escaneo es inmediato.
+    const lectorListo = ZXingWASM.prepareZXingModule({
+        overrides: {
+            locateFile: (ruta, prefijo) => ruta.endsWith('.wasm') ? new URL('vendor/' + ruta, location.href).href : prefijo + ruta
+        },
+        fireImmediately: true
+    });
+
+    const video = $('video');
+    const lienzo = document.createElement('canvas');
+    const ctx = lienzo.getContext('2d', { willReadFrequently: true });
+    let stream = null, track = null, camaras = [], escaneando = false, temporizadorApagado = null;
+    let ultimaLectura = { texto: '', veces: 0 };
+
+    async function listarCamarasTraseras() {
+        try {
+            const todos = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+            const traseras = todos.filter(d => /back|rear|trasera|posterior|environment/i.test(d.label));
+            camaras = traseras.length ? traseras : todos;
+        } catch (e) { camaras = []; }
+        $('btn-cambiar-camara').style.display = camaras.length > 1 ? '' : 'none';
+    }
+
+    async function encenderCamara() {
+        if (stream) return;
+        const guardada = localStorage.getItem(LS_CAMARA);
+        // Pedir alta resolución: el lector por defecto anterior usaba ~640x480 y los códigos quedaban borrosos
+        const resolucion = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+        const pedir = v => navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign({}, resolucion, v) });
+        try {
+            stream = guardada ? await pedir({ deviceId: { exact: guardada } }) : await pedir({ facingMode: { ideal: 'environment' } });
+        } catch (e) {
+            if (!guardada) throw e;
+            localStorage.removeItem(LS_CAMARA);
+            stream = await pedir({ facingMode: { ideal: 'environment' } });
+        }
+        video.srcObject = stream;
+        await video.play().catch(() => {});
+        track = stream.getVideoTracks()[0];
+        await configurarControles();
+        listarCamarasTraseras();
+    }
+
+    async function configurarControles() {
+        const caps = (track && track.getCapabilities) ? track.getCapabilities() : {};
+        if (caps.focusMode && caps.focusMode.includes('continuous')) {
+            try { await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
         }
 
-        function mostrarInterfazLista(cantidad, mensaje) {
-            document.getElementById('mensaje-estado').innerText = mensaje + " (" + cantidad + " productos)";
-            document.getElementById('mensaje-estado').style.color = "#2e7d32";
-            document.getElementById('btn-escanear').style.display = "block";
-            document.getElementById('caja-buscador').style.display = "block";
-            document.getElementById('btn-sincronizar').style.display = "block";
+        $('btn-linterna').style.display = caps.torch ? '' : 'none';
+        $('btn-linterna').classList.remove('encendido');
+
+        const zoom = $('control-zoom');
+        if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+            zoom.min = caps.zoom.min; zoom.max = Math.min(caps.zoom.max, 6); zoom.step = caps.zoom.step || 0.1;
+            zoom.value = (track.getSettings().zoom) || caps.zoom.min;
+            zoom.style.display = 'block';
+        } else zoom.style.display = 'none';
+
+        const s = track.getSettings ? track.getSettings() : {};
+        $('texto-camara').textContent = 'Mantén el código dentro del recuadro, a unos 15–25 cm' + (s.width ? ' · ' + s.width + '×' + s.height : '');
+    }
+
+    function apagarCamara() {
+        escaneando = false;
+        clearTimeout(temporizadorApagado);
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        stream = null; track = null;
+        video.srcObject = null;
+    }
+
+    function programarApagadoCamara() {
+        clearTimeout(temporizadorApagado);
+        if (stream) temporizadorApagado = setTimeout(apagarCamara, SEG_APAGAR_CAMARA * 1000);
+    }
+
+    async function abrirEscaner() {
+        prepararAudio();
+        clearTimeout(temporizadorApagado);
+        $('visor').classList.remove('exito');
+        mostrarPantalla('pantalla-camara');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            $('texto-camara').textContent = 'Este navegador no permite usar la cámara. Abre la app desde Safari o Chrome (https).';
+            return;
         }
-
-        function ocultarBotones() {
-            document.getElementById('btn-escanear').style.display = "none";
-            document.getElementById('caja-buscador').style.display = "none";
-            document.getElementById('btn-sincronizar').style.display = "none";
+        if (!stream) $('texto-camara').textContent = 'Iniciando cámara…';
+        try {
+            await encenderCamara();
+        } catch (e) {
+            console.error(e);
+            $('texto-camara').textContent = (e && e.name === 'NotAllowedError')
+                ? 'No hay permiso para la cámara. En iPhone: Ajustes > Safari > Cámara > Permitir.'
+                : 'No se pudo abrir la cámara (' + (e && e.name || e) + ').';
+            return;
         }
+        ultimaLectura = { texto: '', veces: 0 };
+        if (!escaneando) { escaneando = true; cicloLectura(); }
+    }
 
-        function mostrarError(mensaje) {
-            document.getElementById('indicador-carga').style.display = "none";
-            document.getElementById('mensaje-estado').innerText = mensaje;
-            document.getElementById('mensaje-estado').style.color = "#d32f2f";
-            document.getElementById('btn-sincronizar').style.display = "block";
-        }
-
-        document.getElementById('btn-sincronizar').addEventListener('click', descargarDeLaNube);
-
-        document.getElementById('btn-buscar-manual').addEventListener('click', function() {
-            const codigo = document.getElementById('input-codigo').value.trim();
-            if(codigo !== "") {
-                buscarProducto(codigo);
-                document.getElementById('input-codigo').value = ""; 
+    async function cicloLectura() {
+        await lectorListo;
+        while (escaneando) {
+            if (video.readyState >= 2 && video.videoWidth) {
+                const vw = video.videoWidth, vh = video.videoHeight;
+                // Solo se analiza la franja central donde está el recuadro: menos píxeles = lectura más rápida
+                const cw = Math.round(vw * 0.9);
+                const ch = Math.round(Math.min(vh * 0.5, cw * 0.75));
+                const escala = Math.min(1, 1280 / cw);
+                lienzo.width = Math.round(cw * escala);
+                lienzo.height = Math.round(ch * escala);
+                ctx.drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, lienzo.width, lienzo.height);
+                try {
+                    const resultados = await ZXingWASM.readBarcodes(ctx.getImageData(0, 0, lienzo.width, lienzo.height), OPCIONES_LECTOR);
+                    const r = resultados.find(x => x.isValid && x.text);
+                    if (r && escaneando && procesarLectura(r.text.trim(), r.format)) return;
+                } catch (e) { console.warn(e); }
             }
-        });
-
-        document.getElementById('btn-escanear').addEventListener('click', function() {
-            document.getElementById('pantalla-inicio').style.display = "none";
-            document.getElementById('pantalla-resultado').style.display = "none";
-            document.getElementById('pantalla-camara').style.display = "flex";
-
-            if (!html5QrcodeScanner) {
-                html5QrcodeScanner = new Html5Qrcode("reader");
-            }
-
-            let configLector = { 
-                fps: 15, 
-                qrbox: function(vw, vh) { return { width: vw * 0.85, height: 200 }; }, 
-                disableFlip: false 
-            };
-            
-            if (esDispositivoIOS()) {
-                document.getElementById('texto-camara').innerText = "Modo iOS activado";
-                configLector.experimentalFeatures = { useBarCodeDetectorIfSupported: false };
-            } else {
-                document.getElementById('texto-camara').innerText = "Modo Android activado";
-                configLector.experimentalFeatures = { useBarCodeDetectorIfSupported: true };
-            }
-
-            html5QrcodeScanner.start(
-                { facingMode: "environment" }, 
-                configLector,
-                onScanSuccess
-            ).catch(err => {
-                alert("Hubo un error al abrir la cámara. Asegúrate de dar permisos.");
-                cerrarCamara();
-            });
-        });
-
-        function onScanSuccess(codigoEscaneado) {
-            let codigoLimpio = codigoEscaneado.trim();
-            
-            if (codigoLimpio.length < 7) return; 
-            
-            if (!escaneando) return; 
-            escaneando = false;
-
-            sonarBeep(); 
-            
-            html5QrcodeScanner.stop().then(() => {
-                buscarProducto(codigoLimpio);
-                escaneando = true; 
-            }).catch(e => {
-                buscarProducto(codigoLimpio);
-                escaneando = true;
-            });
+            await new Promise(res => requestAnimationFrame(res));
         }
+    }
 
-        function buscarProducto(codigo) {
-            const producto = baseDatos[codigo];
-            document.getElementById('pantalla-inicio').style.display = "none";
-            document.getElementById('pantalla-camara').style.display = "none";
-            document.getElementById('pantalla-resultado').style.display = "flex";
-
-            if (producto) {
-                let precioFormato = Number(producto.PRECIO).toLocaleString('es-CL');
-                document.getElementById('res-stock').innerText = "Stock: " + producto.STOCK + " unidades";
-                document.getElementById('res-producto').innerText = producto.PRODUCTO;
-                document.getElementById('res-precio').innerText = "$" + precioFormato;
-                document.getElementById('res-sku').innerText = "SKU: " + producto.SKU;
-            } else {
-                document.getElementById('res-stock').innerText = "";
-                document.getElementById('res-producto').innerText = "No encontrado";
-                document.getElementById('res-precio').innerText = "---";
-                document.getElementById('res-sku').innerText = "Código: " + codigo;
-            }
+    function procesarLectura(texto, formato) {
+        if (texto.length < 6) return false;
+        // Formatos sin dígito verificador: exigir 2 lecturas iguales seguidas para evitar errores
+        if (!FORMATOS_CON_DIGITO_VERIFICADOR.has(formato)) {
+            if (ultimaLectura.texto === texto) ultimaLectura.veces++; else ultimaLectura = { texto, veces: 1 };
+            if (ultimaLectura.veces < 2) return false;
         }
+        escaneando = false;
+        $('visor').classList.add('exito');
+        sonarBeep();
+        const producto = buscarPorCodigo(texto);
+        setTimeout(() => mostrarProducto(producto, texto), 120);
+        return true;
+    }
 
-        document.getElementById('btn-volver').addEventListener('click', function() {
-            document.getElementById('pantalla-resultado').style.display = "none";
-            document.getElementById('pantalla-inicio').style.display = "flex";
-        });
+    // ================= BOTONES =================
+    $('btn-escanear').addEventListener('click', abrirEscaner);
+    $('btn-nuevo').addEventListener('click', abrirEscaner);
+    $('btn-sincronizar').addEventListener('click', () => sincronizar(false));
+    $('btn-cancelar').addEventListener('click', () => { apagarCamara(); mostrarPantalla('pantalla-inicio'); });
+    $('btn-volver').addEventListener('click', () => { apagarCamara(); mostrarPantalla('pantalla-inicio'); });
 
-        document.getElementById('btn-nuevo').addEventListener('click', function() {
-            document.getElementById('pantalla-resultado').style.display = "none";
-            document.getElementById('btn-escanear').click(); 
-        });
+    $('btn-linterna').addEventListener('click', async () => {
+        if (!track) return;
+        const btn = $('btn-linterna');
+        const encender = !btn.classList.contains('encendido');
+        try { await track.applyConstraints({ advanced: [{ torch: encender }] }); btn.classList.toggle('encendido', encender); } catch (e) {}
+    });
 
-        document.getElementById('btn-cancelar').addEventListener('click', cerrarCamara);
+    $('control-zoom').addEventListener('input', e => {
+        if (track) track.applyConstraints({ advanced: [{ zoom: Number(e.target.value) }] }).catch(() => {});
+    });
 
-        function cerrarCamara() {
-            document.getElementById('pantalla-camara').style.display = "none";
-            document.getElementById('pantalla-inicio').style.display = "flex";
-            escaneando = true;
+    // En iPhone Pro la cámara principal no enfoca de cerca: probar con otra cámara trasera ayuda. La elección se recuerda.
+    $('btn-cambiar-camara').addEventListener('click', () => {
+        if (camaras.length < 2) return;
+        const actual = track && track.getSettings ? track.getSettings().deviceId : '';
+        const i = camaras.findIndex(c => c.deviceId === actual);
+        const siguiente = camaras[(i + 1) % camaras.length];
+        localStorage.setItem(LS_CAMARA, siguiente.deviceId);
+        apagarCamara();
+        abrirEscaner().then(() => { if (siguiente.label) $('texto-camara').textContent = 'Cámara: ' + siguiente.label; });
+    });
 
-            if(html5QrcodeScanner) { 
-                html5QrcodeScanner.stop().catch(e => console.log("Cámara detenida.")); 
-            }
+    // Apagar la cámara si la app pasa a segundo plano (ahorra batería y libera la cámara en iOS)
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            const enCamara = $('pantalla-camara').classList.contains('activa');
+            apagarCamara();
+            if (enCamara) mostrarPantalla('pantalla-inicio');
         }
+    });
 
-        // --- REGISTRO DEL SERVICE WORKER PARA PWA ---
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js').then(reg => {
-                    console.log('Modo App Instalable (PWA) activado.', reg);
-                }).catch(err => {
-                    console.log('Error al activar Modo App', err);
-                });
-            });
-        }
+    // ================= ARRANQUE =================
+    if (cargarDeMemoria()) {
+        mostrarEstadoListo('⚡');
+        const fecha = Number(localStorage.getItem(LS_FECHA)) || 0;
+        if (Date.now() - fecha > HORAS_AUTO_SYNC * 3600 * 1000) sincronizar(true);
+    } else {
+        sincronizar(false);
+    }
+
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW', err)));
+    }
     </script>
 </body>
 </html>
