@@ -241,6 +241,25 @@
         $('btn-escanear').disabled = false;
     }
 
+    // Descarga la hoja con límite de tiempo; si Google falla, reintenta una vez (la segunda sin el parámetro anticaché)
+    async function descargarCSV() {
+        let ultimoError;
+        for (const url of [URL_SHEETS + '&t=' + Date.now(), URL_SHEETS]) {
+            const control = new AbortController();
+            const limite = setTimeout(() => control.abort(), 20000);
+            try {
+                const resp = await fetch(url, { cache: 'no-store', signal: control.signal });
+                if (!resp.ok) throw new Error('Google respondió ' + resp.status);
+                const texto = await resp.text();
+                if (/^\s*</.test(texto)) throw new Error('Google devolvió una página en vez de la hoja');
+                return texto;
+            } catch (e) {
+                ultimoError = e.name === 'AbortError' ? new Error('sin respuesta en 20 s') : e;
+            } finally { clearTimeout(limite); }
+        }
+        throw ultimoError;
+    }
+
     let sincronizando = false, ultimoIntento = 0;
     async function sincronizar(silencioso) {
         if (sincronizando) return;
@@ -250,9 +269,7 @@
         $('indicador-carga').style.display = 'block';
         estado(silencioso && productos.length ? 'Buscando cambios en Google Sheets…' : 'Descargando inventario de Google Sheets…');
         try {
-            const resp = await fetch(URL_SHEETS + '&t=' + Date.now(), { cache: 'no-store' });
-            if (!resp.ok) throw new Error('HTTP ' + resp.status);
-            const texto = await resp.text();
+            const texto = await descargarCSV();
             const res = Papa.parse(texto, {
                 header: true, skipEmptyLines: true,
                 transformHeader: h => h.trim().replace(/^[\u200B\u200E\u200F\uFEFF]/, '').toUpperCase()
@@ -274,7 +291,7 @@
         } catch (e) {
             console.error(e);
             if (productos.length) {
-                mostrarEstadoListo('⚠ No se pudo actualizar, usando datos guardados:');
+                mostrarEstadoListo('⚠ No se pudo actualizar (' + e.message + '), usando datos guardados:');
             } else {
                 estado('No se pudo descargar la base de datos. Revisa tu conexión e intenta de nuevo (' + e.message + ').', 'error');
             }
